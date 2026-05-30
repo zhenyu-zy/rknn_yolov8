@@ -1,0 +1,41 @@
+<launch>
+  <!--
+    QR Code Detector Launch File
+    =============================
+    前置条件：rknn_yolov8 节点已在运行，持续发布 /yolo/image
+
+    用法：
+      # 1. 启动 YOLOv8（提供图像来源）
+      roslaunch rknn_yolov8 yolov8.launch
+
+      # 2. 启动二维码识别节点（本文件）
+      roslaunch qr_detector qr_detector.launch
+
+    话题说明：
+      订阅  /yolo/image             → 输入图像（可通过 input_topic 修改）
+      发布  /qr_detector/results    → 完整识别结果（自定义消息 QRCodeResult）
+      发布  /qr_detector/data       → 首个二维码文本（std_msgs/String，去重）
+      发布  /qr_detector/image      → 带标注框的调试图像
+  -->
+
+  <node name="qr_detector"
+        pkg="rknn_yolov8"
+        type="qr_detector_node.py"
+        output="screen"
+        respawn="false">
+
+    <!-- 输入图像话题，来自 rknn_yolov8 -->
+    <param name="input_topic"   value="/yolo/image"/>
+
+    <!-- 增强检测：对原图未识别的帧启用二值化预处理，提升弱光成功率 -->
+    <param name="enhance"       value="true"/>
+
+    <!-- 去重窗口（秒）：同一二维码内容在此时间内只向 /qr_detector/data 发布一次 -->
+    <param name="dedup_window"  value="1.0"/>
+
+    <!-- 是否发布调试图像到 /qr_detector/image -->
+    <param name="pub_debug"     value="true"/>
+
+  </node>
+
+</launch>

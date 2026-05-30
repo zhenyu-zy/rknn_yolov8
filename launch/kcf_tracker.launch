@@ -1,0 +1,40 @@
+<launch>
+  <!--
+    KCF 完整跟踪 launch
+    话题依赖（由 yolov8.launch 提供）：
+      /yolo/image                    — YOLO标注帧（RGB）
+      /yolo/roi                      — 每帧检测框
+      /camera/depth/image_rect_raw   — 相机深度图
+    发布话题：
+      /resize_image_rgb    — 缩放后RGB图（320×240）
+      /resize_image_depth  — 缩放后深度图（320×240）
+      /cmd_vel             — 运动速度指令
+  -->
+
+  <!-- 图像缩放节点：/yolo/image + depth 同步缩放至 320×240 -->
+  <node name="image_resize" pkg="rknn_yolov8" type="imageResize.py"
+        output="screen" respawn="true">
+    <!-- 将原 /camera/color/image_raw 重映射为 /yolo/image -->
+    <remap from="/camera/color/image_raw"      to="/yolo/image" />
+    <!-- depth 话题不变 -->
+    <remap from="/camera/depth/image_rect_raw" to="/camera/depth/image_raw" />
+  </node>
+
+  <!-- KCF跟踪跟随节点 -->
+  <node name="kcf_follower" pkg="rknn_yolov8" type="kcf_follow.py"
+        output="screen" respawn="false">
+
+    <!-- 角速度 PD（像素误差 → 转向） -->
+    <param name="ang_Kp"           value="0.003" type="double" />
+    <param name="ang_Kd"           value="0.001" type="double" />
+    <param name="angular_maxSpeed" value="0.5"   type="double" />
+
+    <!-- 线速度 PD（目标框高 → 前进/后退） -->
+    <!-- lin_setPoint：期望目标框高（像素）。摄像头720p时人在~1m处约300-400px，调大=保持更近距离 -->
+    <param name="lin_Kp"           value="0.001" type="double" />
+    <param name="lin_Kd"           value="0.0"   type="double" />
+    <param name="line_maxSpeed"    value="1.0"   type="double" />
+    <param name="lin_setPoint"     value="400.0" type="double" />
+
+  </node>
+</launch>

@@ -1,0 +1,74 @@
+<launch>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       YOLOv8 NPU 检测节点（RK3588，3核并行推理）
+       ═══════════════════════════════════════════════════════════════════ -->
+  <include file="$(find rknn_yolov8)/launch/yolov8.launch"/>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       图像缩放 & RGB/深度同步节点
+       将 /yolo/image(RGB) 和深度图同步缩放至 320×240
+       ═══════════════════════════════════════════════════════════════════ -->
+  <node name="image_resize" pkg="rknn_yolov8" type="imageResize.py"
+        output="screen" respawn="true">
+    <remap from="/camera/color/image_raw"      to="/yolo/image"/>
+    <remap from="/camera/depth/image_rect_raw" to="/camera/depth/image_raw"/>
+  </node>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       2D KCF 跟踪 + 地图可视化节点
+       订阅: /yolo/image, /yolo/roi, 深度图, CameraInfo
+       发布: /cmd_vel, /tracking/marker, /tracking/markers, /tracking/path
+       ═══════════════════════════════════════════════════════════════════ -->
+  <node name="nav2d_kcf_follower" pkg="rknn_yolov8" type="2d_kcf_follow.py"
+        output="screen" respawn="false">
+
+    <!-- ── KCF 跟踪 PD 控制参数 ──────────────────────────────────────── -->
+    <!-- 角速度：目标偏离图像中心的像素误差 → 转向 -->
+    <param name="ang_Kp"           value="0.003" type="double"/>
+    <param name="ang_Kd"           value="0.001" type="double"/>
+    <param name="angular_maxSpeed" value="0.5"   type="double"/>
+    <!-- 线速度：目标框高度作为距离代理 → 前进/后退 -->
+    <param name="lin_Kp"           value="0.001" type="double"/>
+    <param name="lin_Kd"           value="0.0"   type="double"/>
+    <param name="line_maxSpeed"    value="0.4"   type="double"/>
+    <param name="lin_setPoint"     value="150.0" type="double"/>
+
+    <!-- ── 坐标系配置（请根据实际TF树修改） ─────────────────────────── -->
+    <!-- camera_frame: 深度相机光学坐标系（tf2 变换源点） -->
+    <param name="camera_frame" value="camera_rgb_optical_frame" type="str"/>
+    <!-- map_frame: SLAM/导航地图坐标系（RViz固定坐标系） -->
+    <param name="map_frame"    value="map"        type="str"/>
+    <!-- base_frame: 机器人底盘坐标系（无 TF 时箭头参考系） -->
+    <param name="base_frame"   value="base_link"  type="str"/>
+
+    <!-- ── 深度图配置 ──────────────────────────────────────────────────
+         可选值：
+           /camera/depth/image_raw  — 原始分辨率深度图（推荐）
+           /resize_image_depth           — imageResize.py 输出的 320×240 深度图
+    -->
+    <param name="depth_topic"  value="/camera/depth/image_raw" type="str"/>
+    <!-- 深度单位转换系数：16UC1(毫米) → 0.001；32FC1(米) → 1.0 -->
+    <param name="depth_scale"  value="0.001" type="double"/>
+
+    <!-- ── 相机内参备用值（优先从 /camera/rgb/camera_info 自动读取）── -->
+    <!-- 若相机 info 话题可用，以下参数将被自动覆盖 -->
+    <param name="fx" value="615.0" type="double"/>
+    <param name="fy" value="615.0" type="double"/>
+    <param name="cx" value="640.0" type="double"/>
+    <param name="cy" value="360.0" type="double"/>
+
+    <!-- ── 轨迹显示长度（Path 最多保留的历史点数） ───────────────────── -->
+    <param name="max_path_length" value="100" type="int"/>
+
+  </node>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       RViz 2D 地图可视化
+       加载预配置的 .rviz 文件，显示地图、机器人、目标标记与轨迹
+       ═══════════════════════════════════════════════════════════════════ -->
+  <node name="rviz" pkg="rviz" type="rviz"
+        args="-d $(find rknn_yolov8)/launch/nav2d_tracking.rviz"
+        output="screen"/>
+
+</launch>

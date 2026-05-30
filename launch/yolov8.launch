@@ -1,0 +1,21 @@
+<launch>
+  <node name="rknn_yolov8" pkg="rknn_yolov8" type="rknn_yolov8_ros"
+        output="screen" required="true">
+    <!-- YOLOv8模型路径 -->
+    <remap from="/camera/color/image_raw"      to="/camera/rgb/image_raw" />
+    <param name="model_path" value="$(find rknn_yolov8)/weights/yolov8.rknn"/>
+    <!-- 推理线程数 -->
+    <param name="num_infer"  value="3"/>
+    <!-- 帧队列大小 -->
+    <param name="queue_size" value="6"/>
+    <!-- 检测类别数 / 推理阈值 -->
+    <param name="obj_class_num"  value="80"/>
+    <param name="nms_thresh"     value="0.80"/>
+    <param name="box_thresh"     value="0.80"/>
+    <!-- 摄像头FourCC格式 -->
+    <param name="cap_fourcc" value="MJPG"/>
+    <!-- 摄像头宽度和高度 -->
+    <param name="cap_width"  value="1280"/>
+    <param name="cap_height" value="720"/>
+  </node>
+</launch>
